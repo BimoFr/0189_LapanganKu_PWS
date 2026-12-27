@@ -1,7 +1,7 @@
 const { Op, fn, col } = require('sequelize');
 const { Lapangan, SlotJadwal, Booking, Ulasan } = require('../models');
 const { sendSuccess, sendError } = require('../utils/response');
-const { deleteFileIfExists } = require('../utils/fileHelper');
+const { uploadFileToStorage, deleteFileIfExists } = require('../utils/fileHelper');
 const { parsePagination } = require('../utils/dateTime');
 
 const VALID_JENIS = ['futsal', 'badminton'];
@@ -183,18 +183,21 @@ async function getLapanganById(req, res, next) {
 
 // POST /api/lapangan (Admin, multipart/form-data)
 async function createLapangan(req, res, next) {
-  const uploadedFotoPath = req.file ? `/uploads/lapangan/${req.file.filename}` : null;
+  let uploadedFotoUrl = null;
 
   try {
     const { errors, data } = validateLapanganPayload(req.body, false);
     if (Object.keys(errors).length > 0) {
-      deleteFileIfExists(uploadedFotoPath);
       return sendError(res, 400, 'Data lapangan tidak valid', errors);
+    }
+
+    if (req.file) {
+      uploadedFotoUrl = await uploadFileToStorage(req.file, 'lapangan', 'lapangan');
     }
 
     const created = await Lapangan.create({
       ...data,
-      foto: uploadedFotoPath,
+      foto: uploadedFotoUrl,
     });
 
     return sendSuccess(res, 201, 'Lapangan berhasil ditambahkan', {
@@ -203,35 +206,36 @@ async function createLapangan(req, res, next) {
       total_ulasan: 0,
     });
   } catch (error) {
-    deleteFileIfExists(uploadedFotoPath);
+    await deleteFileIfExists(uploadedFotoUrl);
     return next(error);
   }
 }
 
 // PUT /api/lapangan/:id (Admin, multipart/form-data)
 async function updateLapangan(req, res, next) {
-  const uploadedFotoPath = req.file ? `/uploads/lapangan/${req.file.filename}` : null;
+  let uploadedFotoUrl = null;
 
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      deleteFileIfExists(uploadedFotoPath);
       return sendError(res, 400, 'ID lapangan tidak valid');
     }
 
     const lapangan = await Lapangan.findByPk(id);
     if (!lapangan) {
-      deleteFileIfExists(uploadedFotoPath);
       return sendError(res, 404, 'Lapangan tidak ditemukan');
     }
 
     const { errors, data } = validateLapanganPayload(req.body, true);
     if (Object.keys(errors).length > 0) {
-      deleteFileIfExists(uploadedFotoPath);
       return sendError(res, 400, 'Data pembaruan lapangan tidak valid', errors);
     }
 
-    const oldFotoPath = lapangan.foto;
+    if (req.file) {
+      uploadedFotoUrl = await uploadFileToStorage(req.file, 'lapangan', 'lapangan');
+    }
+
+    const oldFotoUrl = lapangan.foto;
 
     await lapangan.update({
       nama: data.nama,
@@ -241,11 +245,11 @@ async function updateLapangan(req, res, next) {
       fasilitas: data.fasilitas,
       harga_per_jam: data.harga_per_jam,
       status: data.status || lapangan.status,
-      foto: uploadedFotoPath || lapangan.foto,
+      foto: uploadedFotoUrl || lapangan.foto,
     });
 
-    if (uploadedFotoPath && oldFotoPath) {
-      deleteFileIfExists(oldFotoPath);
+    if (uploadedFotoUrl && oldFotoUrl) {
+      await deleteFileIfExists(oldFotoUrl);
     }
 
     const statsMap = await getRatingStatsMap([lapangan.id]);
@@ -257,7 +261,7 @@ async function updateLapangan(req, res, next) {
       total_ulasan: stats.total_ulasan,
     });
   } catch (error) {
-    deleteFileIfExists(uploadedFotoPath);
+    await deleteFileIfExists(uploadedFotoUrl);
     return next(error);
   }
 }
@@ -298,9 +302,9 @@ async function deleteLapangan(req, res, next) {
       );
     }
 
-    const oldFotoPath = lapangan.foto;
+    const oldFotoUrl = lapangan.foto;
     await lapangan.destroy();
-    deleteFileIfExists(oldFotoPath);
+    await deleteFileIfExists(oldFotoUrl);
 
     return sendSuccess(res, 200, 'Lapangan berhasil dihapus');
   } catch (error) {
