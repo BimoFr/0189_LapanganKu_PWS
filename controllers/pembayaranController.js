@@ -8,7 +8,7 @@ const {
   Pembayaran,
 } = require('../models');
 const { sendSuccess, sendError } = require('../utils/response');
-const { deleteFileIfExists } = require('../utils/fileHelper');
+const { uploadFileToStorage, deleteFileIfExists } = require('../utils/fileHelper');
 const { parsePagination } = require('../utils/dateTime');
 
 const VALID_METODE = ['transfer', 'tunai'];
@@ -44,7 +44,7 @@ function getPembayaranIncludes() {
 
 // POST /api/pembayaran (Pelanggan, multipart/form-data)
 async function createOrResubmitPembayaran(req, res, next) {
-  const uploadedBuktiPath = req.file ? `/uploads/bukti/${req.file.filename}` : null;
+  let uploadedBuktiUrl = null;
 
   try {
     const bookingId = Number(req.body.booking_id);
@@ -57,20 +57,19 @@ async function createOrResubmitPembayaran(req, res, next) {
     if (!VALID_METODE.includes(metode)) {
       errors.metode = 'Metode pembayaran harus transfer atau tunai';
     }
-    if (metode === 'transfer' && !uploadedBuktiPath) {
+    if (metode === 'transfer' && !req.file) {
       errors.bukti_transfer = 'Bukti transfer (JPG/PNG maks. 2 MB) wajib diunggah untuk metode transfer';
     }
 
     if (Object.keys(errors).length > 0) {
-      deleteFileIfExists(uploadedBuktiPath);
       return sendError(res, 400, 'Data pembayaran tidak valid', errors);
     }
 
     // REQ-25: Metode tunai tidak menggunakan bukti transfer (kolom bernilai NULL)
-    if (metode === 'tunai' && uploadedBuktiPath) {
-      deleteFileIfExists(uploadedBuktiPath);
+    if (metode === 'transfer' && req.file) {
+      uploadedBuktiUrl = await uploadFileToStorage(req.file, 'bukti', 'bukti');
     }
-    const finalBuktiPath = metode === 'transfer' ? uploadedBuktiPath : null;
+    const finalBuktiUrl = metode === 'transfer' ? uploadedBuktiUrl : null;
 
     let oldBuktiToCleanup = null;
     let isResubmission = false;
@@ -122,7 +121,7 @@ async function createOrResubmitPembayaran(req, res, next) {
           {
             metode,
             jumlah: booking.total_harga,
-            bukti_transfer: finalBuktiPath,
+            bukti_transfer: finalBuktiUrl,
             status: 'menunggu',
             catatan_admin: null,
           },
@@ -134,7 +133,7 @@ async function createOrResubmitPembayaran(req, res, next) {
             booking_id: booking.id,
             metode,
             jumlah: booking.total_harga,
-            bukti_transfer: finalBuktiPath,
+            bukti_transfer: finalBuktiUrl,
             status: 'menunggu',
             catatan_admin: null,
           },
@@ -148,7 +147,7 @@ async function createOrResubmitPembayaran(req, res, next) {
     });
 
     if (oldBuktiToCleanup) {
-      deleteFileIfExists(oldBuktiToCleanup);
+      await deleteFileIfExists(oldBuktiToCleanup);
     }
 
     const fullData = await Pembayaran.findByPk(pembayaranId, {
@@ -164,9 +163,7 @@ async function createOrResubmitPembayaran(req, res, next) {
       fullData
     );
   } catch (error) {
-    if (req.body.metode !== 'tunai') {
-      deleteFileIfExists(uploadedBuktiPath);
-    }
+    await deleteFileIfExists(uploadedBuktiUrl);
     return next(error);
   }
 }
@@ -362,7 +359,7 @@ async function deletePembayaran(req, res, next) {
       }
     });
 
-    deleteFileIfExists(buktiToDelete);
+    await deleteFileIfExists(buktiToDelete);
 
     return sendSuccess(
       res,
