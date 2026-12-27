@@ -166,12 +166,12 @@ async function getBookings(req, res, next) {
       if (req.user.role === 'admin') {
         // REQ-20: Admin cari berdasarkan kode booking atau nama pelanggan
         where[Op.or] = [
-          { kode_booking: { [Op.like]: `%${q}%` } },
-          { '$user.nama$': { [Op.like]: `%${q}%` } },
+          { kode_booking: { [Op.iLike]: `%${q}%` } },
+          { '$user.nama$': { [Op.iLike]: `%${q}%` } },
         ];
       } else {
         // REQ-19: Pelanggan cari berdasarkan kode booking
-        where.kode_booking = { [Op.like]: `%${q}%` };
+        where.kode_booking = { [Op.iLike]: `%${q}%` };
       }
     }
 
