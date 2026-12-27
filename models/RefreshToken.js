@@ -22,7 +22,7 @@ const RefreshToken = sequelize.define(
       allowNull: false,
     },
     revoked: {
-      type: DataTypes.TINYINT(1),
+      type: DataTypes.SMALLINT,
       allowNull: false,
       defaultValue: 0,
     },
