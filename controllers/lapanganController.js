@@ -121,8 +121,8 @@ async function getAllLapangan(req, res, next) {
 
     if (q) {
       where[Op.or] = [
-        { nama: { [Op.like]: `%${q}%` } },
-        { lokasi: { [Op.like]: `%${q}%` } },
+        { nama: { [Op.iLike]: `%${q}%` } },
+        { lokasi: { [Op.iLike]: `%${q}%` } },
       ];
     }
 
