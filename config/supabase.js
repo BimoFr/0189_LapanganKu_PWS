@@ -19,3 +19,8 @@ if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
     '[STORAGE] SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur di .env. Fitur upload file tidak aktif.'
   );
 }
+
+module.exports = {
+  supabase,
+  SUPABASE_STORAGE_BUCKET,
+};
