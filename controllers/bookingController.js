@@ -262,7 +262,7 @@ async function deleteOrCancelBooking(req, res, next) {
 
       const buktiPath = booking.pembayaran ? booking.pembayaran.bukti_transfer : null;
       await booking.destroy();
-      deleteFileIfExists(buktiPath);
+      await deleteFileIfExists(buktiPath);
 
       return sendSuccess(res, 200, 'Data booking berhasil dihapus');
     }
