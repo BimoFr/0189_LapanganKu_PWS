@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+const { Op, where: seqWhere, cast, col } = require('sequelize');
 const { Lapangan, SlotJadwal } = require('../models');
 const { sendSuccess, sendError } = require('../utils/response');
 const {
@@ -82,7 +82,7 @@ async function hasOverlappingSlot(lapanganId, tanggal, jamMulai, jamSelesai, exc
   return Boolean(existing);
 }
 
-// GET /api/lapangan/:id/slots?tanggal=&status=&page=&limit=
+// GET /api/lapangan/:id/slots?tanggal=&status=&q=&page=&limit=
 async function getSlotsByLapangan(req, res, next) {
   try {
     const lapanganId = Number(req.params.id);
@@ -118,8 +118,8 @@ async function getSlotsByLapangan(req, res, next) {
 
     if (q) {
       where[Op.or] = [
-        { jam_mulai: { [Op.like]: `%${q}%` } },
-        { jam_selesai: { [Op.like]: `%${q}%` } },
+        seqWhere(cast(col('jam_mulai'), 'TEXT'), { [Op.iLike]: `%${q}%` }),
+        seqWhere(cast(col('jam_selesai'), 'TEXT'), { [Op.iLike]: `%${q}%` }),
       ];
     }
 
