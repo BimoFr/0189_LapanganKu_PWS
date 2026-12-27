@@ -73,8 +73,8 @@ async function getUlasanByLapangan(req, res, next) {
 
     if (q) {
       where[Op.or] = [
-        { komentar: { [Op.like]: `%${q}%` } },
-        { '$user.nama$': { [Op.like]: `%${q}%` } },
+        { komentar: { [Op.iLike]: `%${q}%` } },
+        { '$user.nama$': { [Op.iLike]: `%${q}%` } },
       ];
     }
 
