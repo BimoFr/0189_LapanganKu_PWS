@@ -23,7 +23,7 @@ const Ulasan = sequelize.define(
       unique: 'uq_ulasan_booking',
     },
     rating: {
-      type: DataTypes.TINYINT,
+      type: DataTypes.SMALLINT,
       allowNull: false,
       validate: {
         min: 1,
