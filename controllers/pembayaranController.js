@@ -195,11 +195,11 @@ async function getPembayaran(req, res, next) {
       if (req.user.role === 'admin') {
         // REQ-23: Cari berdasarkan kode booking atau nama pelanggan
         where[Op.or] = [
-          { '$booking.kode_booking$': { [Op.like]: `%${q}%` } },
-          { '$booking.user.nama$': { [Op.like]: `%${q}%` } },
+          { '$booking.kode_booking$': { [Op.iLike]: `%${q}%` } },
+          { '$booking.user.nama$': { [Op.iLike]: `%${q}%` } },
         ];
       } else {
-        where['$booking.kode_booking$'] = { [Op.like]: `%${q}%` };
+        where['$booking.kode_booking$'] = { [Op.iLike]: `%${q}%` };
       }
     }
 
