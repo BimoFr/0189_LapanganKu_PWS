@@ -7,6 +7,13 @@ function getTodayWibString() {
   return wib.toISOString().slice(0, 10);
 }
 
+function getFutureWibDateString(daysAhead) {
+  const now = new Date();
+  const wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  wib.setUTCDate(wib.getUTCDate() + daysAhead);
+  return wib.toISOString().slice(0, 10);
+}
+
 function isValidDateString(dateStr) {
   if (typeof dateStr !== 'string' || !DATE_REGEX.test(dateStr)) return false;
 
@@ -42,6 +49,7 @@ function parsePagination(query) {
 
 module.exports = {
   getTodayWibString,
+  getFutureWibDateString,
   isValidDateString,
   normalizeTimeString,
   parsePagination,
