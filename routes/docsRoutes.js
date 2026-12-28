@@ -22,6 +22,7 @@ router.get('/api-docs', (req, res) => {
     *, *::before, *::after { box-sizing: inherit; }
     body { margin: 0; background: #fafafa; }
     .swagger-ui .topbar { background-color: #065f46; }
+    .swagger-ui .topbar .download-url-wrapper { display: none; }
   </style>
 </head>
 <body>
@@ -35,6 +36,7 @@ router.get('/api-docs', (req, res) => {
         dom_id: '#swagger-ui',
         deepLinking: true,
         persistAuthorization: true,
+        filter: true,
         presets: [
           SwaggerUIBundle.presets.apis,
           SwaggerUIStandalonePreset
