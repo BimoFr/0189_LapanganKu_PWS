@@ -142,7 +142,7 @@ Seluruh 5 fitur utama mendukung operasi **CRUDS** (*Create, Read, Update, Delete
 ### Langkah Instalasi
 1. **Clone repository dan pasang dependensi:**
    ```bash
-   git clone [https://github.com/BimoFr/0189_LapanganKu_PWS.git](https://github.com/BimoFr/0189_LapanganKu_PWS.git)
+   git clone https://github.com/BimoFr/0189_LapanganKu_PWS.git
    cd 0189_LapanganKu_PWS
    npm install
    ```
