@@ -7,7 +7,7 @@ Backend REST API untuk sistem pemesanan lapangan olahraga (**LapanganKu** — Fu
 * **Live API (Vercel):** https://0189-lapangan-ku-pws.vercel.app
 * **Dokumentasi Swagger UI:** https://0189-lapangan-ku-pws.vercel.app/api-docs
 * **OpenAPI Spec (JSON):** https://0189-lapangan-ku-pws.vercel.app/api-docs.json
-* **Use Case Diagram & ERD (Google Docs):** https://docs.google.com/document/d/1oUcmqKels6NcN1Qyodkx1lQuosDB2hBz/edit
+* **Use Case Diagram & ERD (Google Docs):** [https://docs.google.com/document/d/1oUcmqKels6NcN1Qyodkx1lQuosDB2hBz/edit](https://docs.google.com/document/d/1oUcmqKels6NcN1Qyodkx1lQuosDB2hBz/edit#heading=h.ql27u1s3cjv2)
 * **Acuan Spesifikasi:** Final SRS LapanganKu v0.1 (`REQ-1` s.d. `REQ-30`)
 
 ---
