@@ -1,96 +1,195 @@
-# LapanganKu — Backend REST API (`0189_API_LapanganKu`)
+# LapanganKu — Backend REST API (`0189_LapanganKu_PWS`)
 
-Backend REST API untuk aplikasi mobile **LapanganKu** (pemesanan lapangan futsal dan badminton) yang dikembangkan untuk Tugas Akhir mata kuliah **Pengembangan Aplikasi Mobile (PAM) 2026**, Program Studi Teknologi Informasi, Universitas Muhammadiyah Yogyakarta.
+Backend REST API untuk sistem pemesanan lapangan olahraga (**LapanganKu** — Futsal & Badminton) yang dikembangkan untuk Proyek Akhir mata kuliah **Pengembangan Web Service (PWS) 2026**, Program Studi Teknologi Informasi, Universitas Muhammadiyah Yogyakarta.
 
 * **Pengembang:** Bimo Fadhlurrahman (NIM: `20240140189`)
-* **Repository Mobile:** `BimoFr/0189_LapanganKu`
-* **Repository API:** `BimoFr/0189_API_LapanganKu`
+* **Repository GitHub:** https://github.com/BimoFr/0189_LapanganKu_PWS
+* **Live API (Vercel):** https://0189-lapangan-ku-pws.vercel.app
+* **Dokumentasi Swagger UI:** https://0189-lapangan-ku-pws.vercel.app/api-docs
+* **OpenAPI Spec (JSON):** https://0189-lapangan-ku-pws.vercel.app/api-docs.json
+* **Use Case Diagram & ERD (Google Docs):** https://docs.google.com/document/d/1oUcmqKels6NcN1Qyodkx1lQuosDB2hBz/edit
 * **Acuan Spesifikasi:** Final SRS LapanganKu v0.1 (`REQ-1` s.d. `REQ-30`)
 
 ---
 
-## 1. Teknologi & Arsitektur
+## 1. Teknologi & Arsitektur Backend
 
-* **Runtime & Framework:** Node.js 20 LTS, Express.js
-* **ORM & Database:** Sequelize ORM + MySQL 8.0 (Laragon 6.0)
-* **Autentikasi & Keamanan:** JWT Access Token (15 menit) & Refresh Token (7 hari, hash SHA-256 di database) sesuai RFC 7519, hashing password `bcrypt`, otorisasi berbasis peran (`admin` & `pelanggan`), serta validasi MIME & ukuran berkas
-* **Unggah Berkas:** `multer` (`image/jpeg` & `image/png`, maks. 2 MB) ke folder lokal `uploads/lapangan/` dan `uploads/bukti/`
-* **Integritas Data:** Transaksi basis data atomik (`BEGIN – COMMIT / ROLLBACK`) dan penguncian baris (`SELECT ... FOR UPDATE`) untuk mencegah *double booking*
+Backend dibangun menggunakan pola arsitektur modular berlapis (**Routes → Middleware → Controller → Model/ORM → Cloud Database & Storage**):
+
+* **Runtime & Framework:** Node.js, Express.js v5
+* **Database & ORM:** **PostgreSQL Cloud (Supabase)** + **Sequelize ORM** (`pg`, `pg-hstore`) dengan **7 entitas utama berelasi** (`users`, `refresh_tokens`, `lapangan`, `slot_jadwal`, `booking`, `pembayaran`, `ulasan`)
+* **Autentikasi & Keamanan:**
+  * Password hashing menggunakan `bcrypt`
+  * JWT **Access Token** (15 menit) & **Refresh Token** (7 hari, disimpan dalam bentuk hash SHA-256 pada tabel `refresh_tokens` dan mendukung *revocation* saat logout)
+  * Otorisasi berbasis peran (*Role-Based Access Control*): `admin` dan `pelanggan` melalui `authMiddleware` dan `roleMiddleware`
+  * Validasi input, HTTP status code terstandar (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`), global `errorHandler`, dan `dotenv`
+* **File Management (Cloud Storage):** `multer` (`memoryStorage`, validasi JPG/PNG maks. 2 MB) terintegrasi dengan **Supabase Storage** untuk penyimpanan permanen foto lapangan dan bukti transfer
+* **Integritas Transaksi:** Transaksi basis data atomik (`BEGIN – COMMIT / ROLLBACK`) dan penguncian baris (`SELECT ... FOR UPDATE`) untuk mencegah *double booking*
+* **Dokumentasi & Deployment:** **Swagger / OpenAPI 3.0.3** (`/api-docs`) dan **Vercel** (*serverless deployment*)
 
 ---
 
-## 2. Cara Menjalankan Proyek
+## 2. Struktur Proyek
+
+```text
+0189_LapanganKu_PWS/
+├── api/
+│   └── index.js                # Serverless entry point untuk Vercel
+├── config/
+│   ├── db.js                   # Konfigurasi Sequelize ORM + PostgreSQL Supabase (SSL)
+│   └── supabase.js             # Klien Supabase Storage (upload & hapus file cloud)
+├── controllers/
+│   ├── authController.js       # Register, login, refresh token, logout
+│   ├── lapanganController.js   # CRUDS lapangan + statistik rating + foto cloud
+│   ├── slotController.js       # CRUDS slot jadwal + anti-overlap + cast TIME
+│   ├── bookingController.js    # CRUDS booking + transaksi SELECT ... FOR UPDATE
+│   ├── pembayaranController.js # CRUDS pembayaran + verifikasi admin + bukti cloud
+│   └── ulasanController.js     # CRUDS ulasan + moderasi admin + hitung ulang AVG(rating)
+├── docs/
+│   └── swagger.js              # Spesifikasi OpenAPI 3.0.3 seluruh endpoint & skema
+├── middlewares/
+│   ├── authMiddleware.js       # Verifikasi JWT Bearer Token
+│   ├── roleMiddleware.js       # Otorisasi berbasis role (admin / pelanggan)
+│   ├── uploadMiddleware.js     # Multer memoryStorage + validasi JPG/PNG maks. 2 MB
+│   └── errorHandler.js         # Penanganan error global & response JSON konsisten
+├── models/
+│   ├── index.js                # Definisi relasi antar 7 tabel (1:N, 1:1, 1:0..1)
+│   ├── User.js
+│   ├── RefreshToken.js
+│   ├── Lapangan.js
+│   ├── SlotJadwal.js
+│   ├── Booking.js
+│   ├── Pembayaran.js
+│   └── Ulasan.js
+├── routes/
+│   ├── docsRoutes.js           # Penyajian /api-docs dan /api-docs.json
+│   ├── authRoutes.js
+│   ├── lapanganRoutes.js
+│   ├── slotRoutes.js
+│   ├── bookingRoutes.js
+│   ├── pembayaranRoutes.js
+│   └── ulasanRoutes.js
+├── seeders/
+│   └── seed.js                 # Sinkronisasi 7 tabel & seed data awal
+├── utils/
+│   ├── dateTime.js             # Utilitas tanggal/jam WIB & paginasi
+│   ├── fileHelper.js           # Upload & hapus file ke Supabase Storage
+│   ├── jwt.js                  # Pembuatan, verifikasi, dan hash SHA-256 JWT
+│   └── response.js             # Helper standar sendSuccess & sendError
+├── .env.example
+├── package.json
+├── server.js                   # Konfigurasi Express app & rute utama
+├── vercel.json                 # Konfigurasi rewrites serverless Vercel
+└── README.md
+```
+
+---
+
+## 3. Daftar Fitur & Endpoint API (27 Endpoint API + Dokumentasi)
+
+Seluruh 5 fitur utama mendukung operasi **CRUDS** (*Create, Read, Update, Delete, Search*) dengan paginasi:
+
+| Modul | Method & Endpoint | Hak Akses | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| **System** | `GET /`, `GET /api/health`, `GET /api-docs`, `GET /api-docs.json` | Publik | Info API, *health check*, Swagger UI, dan spesifikasi OpenAPI |
+| **Auth** | `POST /api/auth/register` | Publik | Registrasi akun pelanggan baru (validasi email unik & no HP) |
+| **Auth** | `POST /api/auth/login` | Publik | Login dan penerbitan JWT Access Token (15m) & Refresh Token (7d) |
+| **Auth** | `POST /api/auth/refresh` | Refresh Token | Memperbarui Access Token menggunakan Refresh Token aktif |
+| **Auth** | `POST /api/auth/logout` | Bearer Token | Mencabut Refresh Token aktif (`revoked = 1`) |
+| **Lapangan (CRUDS)** | `GET /api/lapangan?q=&jenis=&page=&limit=` | Bearer Token | Daftar, cari nama/lokasi (`Op.iLike`), & filter jenis lapangan |
+| **Lapangan (CRUDS)** | `GET /api/lapangan/:id` | Bearer Token | Detail lapangan beserta rata-rata rating & total ulasan |
+| **Lapangan (CRUDS)** | `POST /api/lapangan` | Admin | Tambah lapangan baru + upload foto ke Supabase Storage |
+| **Lapangan (CRUDS)** | `PUT /api/lapangan/:id` | Admin | Perbarui data/foto lapangan (hapus foto lama di cloud) |
+| **Lapangan (CRUDS)** | `DELETE /api/lapangan/:id` | Admin | Hapus lapangan (ditolak `409` jika ada booking aktif) |
+| **Slot Jadwal (CRUDS)** | `GET /api/lapangan/:id/slots?tanggal=&status=&q=` | Bearer Token | Daftar, filter tanggal/status, & cari jam slot |
+| **Slot Jadwal (CRUDS)** | `POST /api/lapangan/:id/slots` | Admin | Tambah slot baru (anti-tanggal lampau & anti-overlap `409`) |
+| **Slot Jadwal (CRUDS)** | `PUT /api/slots/:id` | Admin | Ubah slot jadwal (ditolak `409` jika berstatus `dipesan`) |
+| **Slot Jadwal (CRUDS)** | `DELETE /api/slots/:id` | Admin | Hapus slot jadwal (ditolak `409` jika berstatus `dipesan`) |
+| **Booking (CRUDS)** | `POST /api/bookings` | Pelanggan | Buat booking atomik (`SELECT ... FOR UPDATE`, anti-*double booking*) |
+| **Booking (CRUDS)** | `GET /api/bookings?status=&q=` | Bearer Token | Daftar & cari riwayat booking (Pelanggan: miliknya; Admin: semua) |
+| **Booking (CRUDS)** | `PATCH /api/bookings/:id` | Pelanggan | Ubah catatan booking milik pelanggan |
+| **Booking (CRUDS)** | `DELETE /api/bookings/:id` | Pelanggan / Admin | Batal booking `menunggu_pembayaran` (pulihkan slot) / hapus permanen (Admin) |
+| **Booking (CRUDS)** | `PATCH /api/bookings/:id/status` | Admin | Ubah status booking (`dikonfirmasi`, `selesai`, `dibatalkan`) |
+| **Pembayaran (CRUDS)** | `POST /api/pembayaran` | Pelanggan | Kirim pembayaran (`transfer` + bukti cloud / `tunai`) atau unggah ulang jika ditolak |
+| **Pembayaran (CRUDS)** | `GET /api/pembayaran?status=&q=` | Bearer Token | Daftar, filter status, & cari data pembayaran |
+| **Pembayaran (CRUDS)** | `PATCH /api/pembayaran/:id/verify` | Admin | Verifikasi (`terverifikasi`) atau tolak (`ditolak`, wajib `catatan_admin`) |
+| **Pembayaran (CRUDS)** | `DELETE /api/pembayaran/:id` | Pelanggan | Hapus pembayaran `menunggu` & kembalikan status booking secara atomik |
+| **Ulasan (CRUDS)** | `GET /api/lapangan/:id/ulasan?q=&rating=` | Bearer Token | Daftar, cari, & filter ulasan beserta ringkasan `AVG(rating)` |
+| **Ulasan (CRUDS)** | `POST /api/ulasan` | Pelanggan | Tambah ulasan & rating (1–5) khusus booking `selesai` (1 per booking) |
+| **Ulasan (CRUDS)** | `PUT /api/ulasan/:id` | Pelanggan | Ubah rating & komentar ulasan milik sendiri |
+| **Ulasan (CRUDS)** | `DELETE /api/ulasan/:id` | Pelanggan / Admin | Hapus ulasan milik sendiri / moderasi Admin + hitung ulang rating |
+
+---
+
+## 4. Cara Penggunaan API (Online via Swagger UI)
+
+1. Buka dokumentasi interaktif online: **https://0189-lapangan-ku-pws.vercel.app/api-docs**
+2. Buka grup **Auth** → jalankan **`POST /api/auth/login`** (**Try it out** → **Execute**) menggunakan akun uji:
+   * **Pelanggan:** `pelanggan@lapanganku.id` / `Pelanggan123!`
+   * **Admin:** menggunakan kredensial Admin yang dikonfigurasi pada seeder
+3. Salin nilai `data.access_token` dari respons JSON.
+4. Klik tombol **Authorize** di pojok kanan atas Swagger UI, tempelkan token (tanpa awalan `Bearer `), lalu klik **Authorize** → **Close**.
+5. Uji seluruh endpoint terproteksi langsung dari browser melalui tombol **Try it out** → **Execute**.
+
+---
+
+## 5. Cara Menjalankan di Lokal
 
 ### Prasyarat
-* Node.js 20 LTS
-* MySQL 8.0 (Laragon 6.0)
+* Node.js 20+
+* Project **Supabase** (PostgreSQL + Storage bucket publik `lapanganku-uploads`)
 
 ### Langkah Instalasi
 1. **Clone repository dan pasang dependensi:**
    ```bash
-   git clone [https://github.com/BimoFr/0189_API_LapanganKu.git](https://github.com/BimoFr/0189_API_LapanganKu.git)
-   cd 0189_API_LapanganKu
+   git clone [https://github.com/BimoFr/0189_LapanganKu_PWS.git](https://github.com/BimoFr/0189_LapanganKu_PWS.git)
+   cd 0189_LapanganKu_PWS
    npm install
    ```
-2. **Konfigurasi environment:**
-   Salin `.env.example` menjadi `.env`, lalu sesuaikan kredensial MySQL dan secret key JWT:
+2. **Konfigurasi environment variable:**
+   Salin `.env.example` menjadi `.env`, lalu sesuaikan kredensial PostgreSQL Supabase, secret key JWT, dan Supabase Storage:
    ```env
    PORT=3000
    NODE_ENV=development
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_USER=root
-   DB_PASSWORD=
-   DB_NAME=lapanganku_db
+   DATABASE_URL=postgresql://postgres.PROJECT_REF:YOUR_PASSWORD@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+   DB_SSL=true
    JWT_ACCESS_SECRET=isi_secret_access_minimal_32_karakter
    JWT_REFRESH_SECRET=isi_secret_refresh_minimal_32_karakter
    JWT_ACCESS_EXPIRES_IN=15m
    JWT_REFRESH_EXPIRES_IN=7d
+   SUPABASE_URL=https://PROJECT_REF.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=isi_service_role_key_jwt_supabase
+   SUPABASE_STORAGE_BUCKET=lapanganku-uploads
    ```
-3. **Buat database MySQL kosong:**
-   ```sql
-   CREATE DATABASE IF NOT EXISTS lapanganku_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
-4. **Sinkronisasi 7 tabel & jalankan seed data awal (termasuk akun Admin):**
+3. **Sinkronisasi 7 tabel & jalankan seed data awal:**
    ```bash
    npm run seed
    ```
-   Akun bawaan hasil seed:
-   * **Admin:** `admin@lapanganku.id` / `Admin12345!`
-   * **Pelanggan (uji):** `pelanggan@lapanganku.id` / `Pelanggan123!`
-5. **Jalankan server:**
+4. **Jalankan server pengembangan:**
    ```bash
    npm run dev
    ```
-   Server berjalan di `http://localhost:3000` (uji cepat: `GET http://localhost:3000/api/health`).
+   * Server lokal: `http://localhost:3000` (uji cepat: `GET http://localhost:3000/api/health`)
+   * Swagger UI lokal: `http://localhost:3000/api-docs`
 
 ---
 
-## 3. Ringkasan Endpoint API & Status Fitur SRS
+## 6. Progress Pengembangan (Git Commit History)
 
-| Modul | Endpoint Utama | Cakupan SRS | Status Backend |
-| :--- | :--- | :--- | :--- |
-| **Autentikasi & Otorisasi** | `POST /api/auth/register`, `/login`, `/refresh`, `/logout` | REQ-1 s.d. REQ-9 | Sudah diuji di Postman |
-| **Manajemen Lapangan (CRUDS)** | `GET/POST/PUT/DELETE /api/lapangan`, `GET /api/lapangan/:id` | REQ-10 s.d. REQ-13 | Sudah diuji di Postman |
-| **Manajemen Slot Jadwal (CRUDS)** | `GET/POST /api/lapangan/:id/slots`, `PUT/DELETE /api/slots/:id` | REQ-14 s.d. REQ-16 | Sudah diuji di Postman |
-| **Booking (CRUDS)** | `POST/GET/PATCH/DELETE /api/bookings`, `PATCH /api/bookings/:id/status` | REQ-17 s.d. REQ-21 | Sudah diuji di Postman |
-| **Pembayaran (CRUDS)** | `POST/GET/DELETE /api/pembayaran`, `PATCH /api/pembayaran/:id/verify` | REQ-22 s.d. REQ-26 | Sudah diuji di Postman |
-| **Ulasan & Rating (CRUDS)** | `GET /api/lapangan/:id/ulasan`, `POST/PUT/DELETE /api/ulasan` | REQ-27 s.d. REQ-30 | Sudah diuji di Postman |
-
----
-
-## 4. Progress Mingguan (Weekly Progress)
-
-Berikut adalah linimasa pengembangan proyek **LapanganKu API** yang direkonstruksi secara riil berdasarkan riwayat git commit:
-
-🗓️ **Minggu 1 (15 Desember 2026)**
-
-* **Inisialisasi & Setup Lingkungan** (`ce5ad17`, `b671fb6`, `2085a42`, `4eee531`, `5ee5dc6`): Inisialisasi repository, konfigurasi `package.json` beserta dependensi (`express`, `sequelize`, `mysql2`, `bcrypt`, `jsonwebtoken`, `dotenv`, `cors`, `multer`, `nodemon`), aturan `.gitignore`, dan koneksi pool Sequelize MySQL 8.0 (timezone WIB `+07:00`) di `config/db.js`.
-* **Pemodelan Database & Seeder (7 Tabel ERD SRS)** (`b5bbf62`, `791dab0`, `3ba154a`, `e40b9ac`, `b8c49f5`, `27346a6`, `7f74459`, `9110783`, `67d43cb`, `d445809`): Implementasi 7 model Sequelize (`users`, `refresh_tokens`, `lapangan`, `slot_jadwal`, `booking`, `pembayaran`, `ulasan`), definisi relasi antar-tabel di `models/index.js`, serta script `seeders/seed.js` untuk akun Admin, Pelanggan uji, data awal lapangan, dan slot jadwal.
-* **Fondasi Server, Autentikasi JWT & Otorisasi Berbasis Peran** (`c7f0a30`, `3499abb`, `78c065d`, `540481c`, `2996d9b`, `ef8f06b`, `9e6ad68`, `cab80eb`): Pembuatan helper respons JSON terstandar (`sendSuccess`/`sendError`), utilitas JWT (access token 15 menit & refresh token 7 hari ber-hash SHA-256), `authMiddleware`, `roleMiddleware` (`admin`/`pelanggan`), global `errorHandler`, endpoint `/api/auth/*` (register, login, refresh, logout), dan entry point `server.js`.
-* **Utilitas Upload, Manajemen Lapangan & Slot Jadwal (CRUDS)** (`cb469e4`, `55e93b3`, `98e6460`, `747fa98`, `402b032`, `e04d4f7`, `10923fc`, `c924bbf`): Pembuatan helper hapus file & validasi tanggal/jam WIB, middleware unggah `multer` (JPG/PNG maks. 2 MB), CRUDS Lapangan (pencarian, filter jenis, statistik rating, proteksi hapus jika ada booking aktif `409`), serta CRUDS Slot Jadwal (tolak tanggal lampau, anti-overlap `409`, dan proteksi slot berstatus `dipesan`).
-* **Manajemen Booking, Pembayaran & Ulasan/Rating (CRUDS)** (`536650d`, `c2e0838`, `bc74be9`, `e5a2031`, `7962391`, `ea05e33`, `8c07993`, `8cd4fad`): Implementasi CRUDS Booking dengan transaksi atomik `SELECT ... FOR UPDATE` (anti-*double booking*), pemulihan slot otomatis saat dibatalkan, CRUDS Pembayaran (`transfer` dengan bukti & `tunai` tanpa bukti, verifikasi/tolak Admin wajib alasan, hapus `menunggu` atomik, unggah ulang bukti ditolak), serta CRUDS Ulasan & moderasi Admin dengan hitung ulang otomatis `AVG(rating)`.
-* **Hasil Pengujian & Verifikasi:** Seluruh 7 tabel tersinkronisasi melalui `npm run seed` dan seluruh 6 modul endpoint telah diuji di Postman, termasuk validasi input (`400`), proteksi autentikasi (`401`) & peran (`403`), penolakan *double booking* (`409 Conflict` `"Slot sudah dipesan"`), penolakan hapus lapangan dengan booking aktif (`409`), serta sinkronisasi status pembayaran–booking–ulasan.
-* **Kendala & Solusi:**
-  * *Error `ts(1149)` perbedaan huruf besar/kecil `user.js` vs `User.js` di indeks Git Windows:* Diselesaikan dengan perbaikan penamaan file ke `models/User.js` dan *restart* TS Server VS Code.
-  * *Duplikasi deklarasi import `authRoutes` saat pembaruan `server.js`:* Dibersihkan dan seluruh 6 kelompok rute SRS didaftarkan terpusat di `server.js`.
+* **Fase 1 — Fondasi Backend & 5 Modul CRUDS (15 Desember 2026 — Adaptasi Proyek PAM LapanganKu):**
+  * Inisialisasi proyek Express.js, arsitektur modular (`config/`, `models/`, `controllers/`, `routes/`, `middlewares/`, `utils/`), pemodelan 7 entitas ERD beserta relasinya, dan script seeder.
+  * Implementasi autentikasi JWT (Access + Refresh Token ber-hash SHA-256), hashing `bcrypt`, `authMiddleware`, `roleMiddleware`, serta global `errorHandler`.
+  * Implementasi 5 modul CRUDS lengkap (Lapangan, Slot Jadwal, Booking dengan `SELECT ... FOR UPDATE`, Pembayaran, dan Ulasan/Rating) yang telah diuji di Postman.
+* **Fase 2 — Migrasi Database ke PostgreSQL Cloud Supabase (27 Desember 2026):**
+  * Mengganti driver `mysql2` ke `pg` & `pg-hstore` dan mengonfigurasi koneksi PostgreSQL SSL + `dialectModule` pada `config/db.js`.
+  * Memperbaiki tipe data `TINYINT` → `SMALLINT` pada `models/RefreshToken.js` dan `models/Ulasan.js`, lalu menjalankan `npm run seed` ke Supabase.
+  * Menyesuaikan query pencarian di 5 controller menggunakan `Op.iLike` (*case-insensitive*) dan *type casting* `TIME` ke `TEXT` pada pencarian jam slot di `controllers/slotController.js`.
+* **Fase 3 — Migrasi Upload File ke Cloud Storage Supabase (27 Desember 2026):**
+  * Mengubah `multer.diskStorage` ke `multer.memoryStorage()` di `middlewares/uploadMiddleware.js` agar kompatibel dengan sistem *serverless*.
+  * Menambahkan integrasi `@supabase/supabase-js` pada `config/supabase.js` dan `utils/fileHelper.js` untuk upload & hapus otomatis foto lapangan dan bukti transfer pada bucket `lapanganku-uploads`.
+* **Fase 4 — Dokumentasi Interaktif Swagger / OpenAPI 3.0 (28 Desember 2026):**
+  * Membuat spesifikasi OpenAPI 3.0.3 lengkap untuk seluruh endpoint, skema request/response, dan `bearerAuth` di `docs/swagger.js`.
+  * Menyajikan Swagger UI interaktif (`/api-docs`) dan spesifikasi JSON (`/api-docs.json`) di `routes/docsRoutes.js` dengan dukungan *Authorize* dan *filter tag*.
+* **Fase 5 — Adaptasi Serverless, Deployment Vercel & Finalisasi (28 Desember 2026):**
+  * Menambahkan `api/index.js`, konfigurasi `vercel.json` (`rewrites`), dan ekspor `module.exports = app` di `server.js`.
+  * Deploy backend ke Vercel (`https://0189-lapangan-ku-pws.vercel.app`), konfigurasi Environment Variables, dan verifikasi pengujian seluruh fitur langsung pada Swagger UI publik.
