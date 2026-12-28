@@ -3,6 +3,7 @@ const { Lapangan, SlotJadwal } = require('../models');
 const { sendSuccess, sendError } = require('../utils/response');
 const {
   getTodayWibString,
+  getFutureWibDateString,
   isValidDateString,
   normalizeTimeString,
   parsePagination,
@@ -10,6 +11,7 @@ const {
 
 const VALID_SLOT_FILTER_STATUSES = ['tersedia', 'dipesan', 'ditutup'];
 const VALID_ADMIN_SLOT_STATUSES = ['tersedia', 'ditutup'];
+const MAX_SLOT_DAYS_AHEAD = 92;
 
 function validateSlotPayload(body) {
   const tanggal = typeof body.tanggal === 'string' ? body.tanggal.trim() : '';
@@ -23,6 +25,7 @@ function validateSlotPayload(body) {
 
   const errors = {};
   const todayWib = getTodayWibString();
+  const maxDateWib = getFutureWibDateString(MAX_SLOT_DAYS_AHEAD);
 
   if (!tanggal) {
     errors.tanggal = 'Tanggal jadwal wajib diisi (format YYYY-MM-DD)';
@@ -30,6 +33,8 @@ function validateSlotPayload(body) {
     errors.tanggal = 'Format tanggal tidak valid (gunakan YYYY-MM-DD)';
   } else if (tanggal < todayWib) {
     errors.tanggal = 'Tanggal jadwal tidak boleh berada di masa lalu';
+  } else if (tanggal > maxDateWib) {
+    errors.tanggal = `Tanggal jadwal maksimal ${MAX_SLOT_DAYS_AHEAD} hari ke depan (maksimal ${maxDateWib})`;
   }
 
   if (!jam_mulai) {
