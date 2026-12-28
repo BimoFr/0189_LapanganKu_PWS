@@ -94,7 +94,12 @@ const swaggerSpec = {
         properties: {
           id: { type: 'integer', example: 1 },
           lapangan_id: { type: 'integer', example: 1 },
-          tanggal: { type: 'string', format: 'date', example: '2026-12-30' },
+          tanggal: {
+            type: 'string',
+            format: 'date',
+            example: '2026-12-30',
+            description: 'Tanggal jadwal (YYYY-MM-DD; saat buat/ubah wajib hari ini s.d. maks. 92 hari ke depan, zona WIB)',
+          },
           jam_mulai: { type: 'string', example: '08:00:00' },
           jam_selesai: { type: 'string', example: '09:00:00' },
           harga: { type: 'integer', example: 120000 },
@@ -512,7 +517,7 @@ const swaggerSpec = {
       },
       post: {
         tags: ['Slot Jadwal'],
-        summary: 'Tambah slot jadwal baru untuk lapangan (Khusus Admin; anti-overlap)',
+        summary: 'Tambah slot jadwal baru (Khusus Admin; hari ini s.d. 92 hari ke depan, anti-overlap)',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'integer' }, example: 1 },
@@ -525,10 +530,27 @@ const swaggerSpec = {
                 type: 'object',
                 required: ['tanggal', 'jam_mulai', 'jam_selesai', 'harga'],
                 properties: {
-                  tanggal: { type: 'string', format: 'date', example: '2026-12-30' },
-                  jam_mulai: { type: 'string', example: '15:00' },
-                  jam_selesai: { type: 'string', example: '16:00' },
-                  harga: { type: 'integer', example: 120000 },
+                  tanggal: {
+                    type: 'string',
+                    format: 'date',
+                    example: '2026-12-30',
+                    description: 'Tanggal jadwal (hari ini s.d. maksimal 92 hari ke depan, format YYYY-MM-DD zona WIB)',
+                  },
+                  jam_mulai: {
+                    type: 'string',
+                    example: '15:00',
+                    description: 'Format HH:mm atau HH:mm:ss',
+                  },
+                  jam_selesai: {
+                    type: 'string',
+                    example: '16:00',
+                    description: 'Format HH:mm atau HH:mm:ss (harus lebih besar dari jam_mulai)',
+                  },
+                  harga: {
+                    type: 'integer',
+                    minimum: 1,
+                    example: 120000,
+                  },
                   status: { type: 'string', enum: ['tersedia', 'ditutup'], default: 'tersedia' },
                 },
               },
@@ -548,7 +570,7 @@ const swaggerSpec = {
     '/api/slots/{id}': {
       put: {
         tags: ['Slot Jadwal'],
-        summary: 'Ubah data slot jadwal (Khusus Admin; ditolak jika sudah dipesan)',
+        summary: 'Ubah data slot jadwal (Khusus Admin; hari ini s.d. 92 hari ke depan, ditolak jika dipesan)',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'integer' }, example: 1 },
@@ -560,10 +582,27 @@ const swaggerSpec = {
               schema: {
                 type: 'object',
                 properties: {
-                  tanggal: { type: 'string', format: 'date', example: '2026-12-30' },
-                  jam_mulai: { type: 'string', example: '16:00' },
-                  jam_selesai: { type: 'string', example: '17:00' },
-                  harga: { type: 'integer', example: 130000 },
+                  tanggal: {
+                    type: 'string',
+                    format: 'date',
+                    example: '2026-12-30',
+                    description: 'Tanggal jadwal (hari ini s.d. maksimal 92 hari ke depan, format YYYY-MM-DD zona WIB)',
+                  },
+                  jam_mulai: {
+                    type: 'string',
+                    example: '16:00',
+                    description: 'Format HH:mm atau HH:mm:ss',
+                  },
+                  jam_selesai: {
+                    type: 'string',
+                    example: '17:00',
+                    description: 'Format HH:mm atau HH:mm:ss (harus lebih besar dari jam_mulai)',
+                  },
+                  harga: {
+                    type: 'integer',
+                    minimum: 1,
+                    example: 130000,
+                  },
                   status: { type: 'string', enum: ['tersedia', 'ditutup'], example: 'tersedia' },
                 },
               },
