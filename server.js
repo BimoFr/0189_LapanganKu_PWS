@@ -1,9 +1,9 @@
-const path = require('path');
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 
 const { connectDatabase } = require('./models');
+const docsRoutes = require('./routes/docsRoutes');
 const authRoutes = require('./routes/authRoutes');
 const lapanganRoutes = require('./routes/lapanganRoutes');
 const slotRoutes = require('./routes/slotRoutes');
@@ -21,8 +21,17 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Menyajikan berkas gambar statis (foto lapangan & bukti transfer)
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Info dasar root API
+app.get('/', (req, res) => {
+  return sendSuccess(res, 200, 'LapanganKu REST API (PWS 2026) aktif', {
+    documentation: '/api-docs',
+    openapi_spec: '/api-docs.json',
+    health_check: '/api/health',
+  });
+});
+
+// Dokumentasi Swagger / OpenAPI
+app.use('/', docsRoutes);
 
 // Endpoint health check
 app.get('/api/health', (req, res) => {
@@ -50,6 +59,7 @@ async function startServer() {
     await connectDatabase();
     app.listen(PORT, () => {
       console.log(`[SERVER] LapanganKu API aktif di http://localhost:${PORT}`);
+      console.log(`[DOCS]   Swagger UI tersedia di http://localhost:${PORT}/api-docs`);
     });
   } catch (error) {
     console.error('[SERVER] Gagal memulai server:', error.message);
