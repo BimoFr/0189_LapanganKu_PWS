@@ -67,4 +67,9 @@ async function startServer() {
   }
 }
 
-startServer();
+// Jalankan server lokal hanya jika file dieksekusi langsung (bukan saat diimpor Vercel)
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;
